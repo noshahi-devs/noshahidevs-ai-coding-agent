@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="icon.png" alt="NoshahiDevs - AI Coding Agent" width="128" height="128" />
+  <img src="media/icon.svg" alt="NoshahiDevs - AI Coding Agent" width="128" height="128" />
   <h1>NoshahiDevs - AI Coding Agent</h1>
   <p><strong>Autonomous AI Coding Agent for Visual Studio Code — Edit Multi-File Codebases, Auto-Fix Bugs, and Run Terminal Workflows Directly Inside Your Editor.</strong></p>
 
@@ -24,6 +24,7 @@
 - **Autonomous Multi-File Editing:** Creates, updates, and refactors multiple files in a single task with native VS Code inline diff previews (**Accept / Reject** per file).
 - **Auto Bug-Fix & Diagnostics Loop:** Automatically reads VS Code error diagnostics and terminal stack traces, locates root causes, and applies verified patches.
 - **Safe Terminal Command Execution:** Runs build, lint, and test commands (`npm run build`, `dotnet test`, etc.) with user approval and iterates automatically if errors occur.
+- **Readable Chat Responses:** Formats assistant Markdown including bold text, headings, lists, inline/code blocks, and tables.
 - **Flexible AI Provider Support (BYOK & Free APIs):** Connect your own API key from **Google Gemini (Free Tier)**, **Groq Cloud (Free Tier)**, **OpenRouter**, **OpenAI**, or local **Ollama** models.
 
 ---
@@ -32,10 +33,11 @@
 
 1. **Install the Extension:** Search for **`NoshahiDevs - AI Coding Agent`** in the VS Code Extensions Marketplace and click **Install**.
 2. **Open the Agent Sidebar:** Click the **NoshahiDevs (`ND`)** icon in the VS Code Activity Bar on the left.
-3. **Configure Your API Key:**
+3. **Use the default local model (no API key):** Install and start [Ollama](https://ollama.com/download), then run `ollama pull qwen2.5-coder:1.5b`. The extension defaults to Ollama at `http://localhost:11434` using `qwen2.5-coder:1.5b`.
+4. **Optional cloud provider:**
    - Open the settings gear inside the NoshahiDevs sidebar (or press `Ctrl + ,` and search `NoshahiDevs`).
-   - Select your preferred provider (**Gemini**, **Groq**, **OpenRouter**, **OpenAI**, or **Ollama**) and paste your API key.
-4. **Start Coding:** Type a prompt such as:
+   - Select **Gemini**, **Groq**, or **OpenRouter** and enter its API key if you prefer a cloud model.
+5. **Start Coding:** Type a prompt such as:
    > *"Check the authentication service and fix the 401 token refresh bug across the interceptor and login component."*
 
 ---
@@ -45,10 +47,11 @@
 | Provider | Recommended Models | Free Tier Available |
 | :--- | :--- | :--- |
 | **Google AI Studio (Gemini)** | `gemini-2.5-flash`, `gemini-2.5-pro` | Yes |
-| **Groq Cloud** | `llama-3.3-70b-versatile`, `qwen-2.5-coder-32b` | Yes |
+| **Groq Cloud** | Select from models returned for your API key during provider setup | Free limits and model access depend on the Groq account |
 | **OpenRouter** | `deepseek/deepseek-chat:free`, `qwen/qwen-2.5-coder-32b-instruct:free` | Yes |
-| **OpenAI** | `gpt-4o`, `o3-mini` | Paid API |
 | **Ollama (Local)** | `qwen2.5-coder`, `deepseek-coder-v2` | 100% Free & Offline |
+
+When configuring Groq, the extension queries Groq's models endpoint with your key and lets you choose from the models returned for that account. Model availability and free-tier limits depend on your Groq account; check the Groq console for current quotas.
 
 ---
 
@@ -56,7 +59,7 @@
 
 This extension contributes the following settings under `noshahidevs`:
 
-- `noshahidevs.provider`: Choose AI provider (`gemini`, `groq`, `openrouter`, `openai`, `ollama`).
+- `noshahidevs.provider`: Choose AI provider (`gemini`, `groq`, `openrouter`, `ollama`).
 - `noshahidevs.apiKey`: Your provider API key (stored securely).
 - `noshahidevs.model`: Model identifier to use for agent tasks.
 - `noshahidevs.baseUrl`: Custom OpenAI-compatible endpoint URL.
@@ -71,6 +74,10 @@ For bug reports, feature requests, or contributions, please open an issue on our
 
 ---
 
-## License
+## Development Status
+
+The repository includes the provider configuration, branded sidebar, OpenAI-compatible agent loop, workspace file tools, diagnostics, terminal approval, multi-file diff preview, checkpoints, unit tests, esbuild bundling, and VSIX publishing instructions.
+
+Manual steps remain: enter API keys, add the 128x128 PNG Marketplace icon, complete live testing, create a Marketplace PAT/publisher, and run `npx vsce publish`. See [PUBLISHING.md](PUBLISHING.md).
 
 Licensed under the [MIT License](LICENSE).

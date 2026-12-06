@@ -1,0 +1,105 @@
+{
+  "name": "noshahidevs-coding-agent",
+  "displayName": "NoshahiDevs - AI Coding Agent",
+  "description": "Autonomous AI coding agent for full-stack development, multi-file editing, and automated bug fixing.",
+  "version": "0.0.1",
+  "publisher": "NoshahiDevs",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": ["AI", "Chat", "Programming Languages"],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onView:noshahidevs.chatView",
+    "onCommand:noshahidevs.openChat",
+    "onCommand:noshahidevs.configure",
+    "onCommand:noshahidevs.fixCurrentError",
+    "onCommand:noshahidevs.undoLastAction"
+  ],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [{
+        "id": "noshahidevs",
+        "title": "NoshahiDevs",
+        "icon": "media/sidebar-icon.svg"
+      }]
+    },
+    "views": {
+      "noshahidevs": [{
+        "type": "webview",
+        "id": "noshahidevs.chatView",
+        "name": "AI Coding Agent"
+      }]
+    },
+    "commands": [
+      { "command": "noshahidevs.openChat", "title": "NoshahiDevs: Open AI Coding Agent" },
+      { "command": "noshahidevs.configure", "title": "NoshahiDevs: Configure AI Provider" },
+      { "command": "noshahidevs.fixCurrentError", "title": "NoshahiDevs: Fix This Bug" },
+      { "command": "noshahidevs.undoLastAction", "title": "NoshahiDevs: Undo Last Agent Action" }
+    ],
+    "menus": {
+      "editor/context": [{
+        "command": "noshahidevs.fixCurrentError",
+        "group": "navigation"
+      }]
+    },
+    "keybindings": [{
+      "command": "noshahidevs.openChat",
+      "key": "ctrl+shift+l",
+      "mac": "cmd+shift+l"
+    }],
+    "configuration": {
+      "title": "NoshahiDevs",
+      "properties": {
+        "noshahidevs.provider": {
+          "type": "string",
+          "enum": ["gemini", "groq", "openrouter", "ollama"],
+          "enumDescriptions": ["Google Gemini", "Groq Cloud", "OpenRouter", "Ollama local"],
+          "default": "ollama",
+          "description": "AI provider used for agent requests."
+        },
+        "noshahidevs.model": {
+          "type": "string",
+          "default": "qwen2.5-coder:1.5b",
+          "description": "OpenAI-compatible model identifier. For Groq, configure the provider to choose a model available to your API key."
+        },
+        "noshahidevs.baseUrl": {
+          "type": "string",
+          "default": "",
+          "description": "Optional custom OpenAI-compatible base URL."
+        },
+        "noshahidevs.autoApproveReads": {
+          "type": "boolean",
+          "default": true,
+          "description": "Allow read-only workspace tools without prompting."
+        }
+      }
+    }
+  },
+  "galleryBanner": {
+    "color": "#2B2B2B",
+    "theme": "dark"
+  },
+  "keywords": ["ai", "coding agent", "codex", "bug fix", "noshahidevs", "dotnet", "angular"],
+  "scripts": {
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "build": "node esbuild.js",
+    "build:watch": "node esbuild.js --watch",
+    "test": "npm run compile && node --test dist/test/*.test.js",
+    "package": "vsce package",
+    "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\""
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.0",
+    "@types/vscode": "^1.90.0",
+    "esbuild": "^0.21.5",
+    "typescript": "^5.5.2",
+    "@vscode/vsce": "^3.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/noshahi-devs/noshahidevs-ai-coding-agent.git"
+  },
+  "license": "MIT"
+}
