@@ -11,8 +11,14 @@ test("tool registry exposes the required agent tools", () => {
     "list_files",
     "read_file",
     "search_files",
+    "web_search",
+    "fetch_url",
+    "write_file",
+    "edit_file",
+    "delete_file",
     "preview_edit",
     "get_diagnostics",
+    "run_command",
     "run_terminal"
   ]) {
     assert.ok(names.has(name), `missing tool: ${name}`);

@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="media/icon.svg" alt="NoshahiDevs - AI Coding Agent" width="128" height="128" />
+  <img src="media/icon.png" alt="NoshahiDevs - AI Coding Agent" width="128" height="128" />
   <h1>NoshahiDevs - AI Coding Agent</h1>
   <p><strong>Autonomous AI Coding Agent for Visual Studio Code — Edit Multi-File Codebases, Auto-Fix Bugs, and Run Terminal Workflows Directly Inside Your Editor.</strong></p>
 
@@ -25,6 +25,9 @@
 - **Auto Bug-Fix & Diagnostics Loop:** Automatically reads VS Code error diagnostics and terminal stack traces, locates root causes, and applies verified patches.
 - **Safe Terminal Command Execution:** Runs build, lint, and test commands (`npm run build`, `dotnet test`, etc.) with user approval and iterates automatically if errors occur.
 - **Readable Chat Responses:** Formats assistant Markdown including bold text, headings, lists, inline/code blocks, and tables.
+- **Public Web Research:** Searches the web for current information and extracts readable text and page metadata from public URLs. YouTube links provide public title, creator, thumbnail, and description metadata; playback and audio are not streamed.
+- **Modern Agent Workspace:** Browse recent folders and chats, attach files or the active editor, use `@` suggestions for files, folders, symbols, and workflows, and follow streamed responses with collapsible tool output.
+- **Reviewable Changes:** Inspect agent file changes in VS Code diffs, keep or revert individual files, save all, or reject all. Manual approval is the default; Auto mode runs file changes and the supported safe command set without prompts.
 - **Flexible AI Provider Support (BYOK & Free APIs):** Connect your own API key from **Google Gemini (Free Tier)**, **Groq Cloud (Free Tier)**, **OpenRouter**, **OpenAI**, or local **Ollama** models.
 
 ---
@@ -35,7 +38,7 @@
 2. **Open the Agent Sidebar:** Click the **NoshahiDevs (`ND`)** icon in the VS Code Activity Bar on the left.
 3. **Use the default local model (no API key):** Install and start [Ollama](https://ollama.com/download), then run `ollama pull qwen2.5-coder:1.5b`. The extension defaults to Ollama at `http://localhost:11434` using `qwen2.5-coder:1.5b`.
 4. **Optional cloud provider:**
-   - Open the settings gear inside the NoshahiDevs sidebar (or press `Ctrl + ,` and search `NoshahiDevs`).
+   - Open the **⋯** menu in the NoshahiDevs sidebar and choose **Settings** to configure the provider/API key, model, or Ollama base URL.
    - Select **Gemini**, **Groq**, or **OpenRouter** and enter its API key if you prefer a cloud model.
 5. **Start Coding:** Type a prompt such as:
    > *"Check the authentication service and fix the 401 token refresh bug across the interceptor and login component."*
@@ -60,7 +63,7 @@ When configuring Groq, the extension queries Groq's models endpoint with your ke
 This extension contributes the following settings under `noshahidevs`:
 
 - `noshahidevs.provider`: Choose AI provider (`gemini`, `groq`, `openrouter`, `ollama`).
-- `noshahidevs.apiKey`: Your provider API key (stored securely).
+- Provider API keys are entered through the **⋯ → Settings** flow and stored securely in VS Code Secret Storage.
 - `noshahidevs.model`: Model identifier to use for agent tasks.
 - `noshahidevs.baseUrl`: Custom OpenAI-compatible endpoint URL.
 - `noshahidevs.autoApproveReads`: Automatically allow the agent to read workspace files without prompting.

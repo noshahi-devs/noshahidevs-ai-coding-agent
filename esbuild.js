@@ -10,6 +10,7 @@ const contextOptions = {
   format: "cjs",
   platform: "node",
   target: "node18",
+  loader: { ".png": "dataurl" },
   sourcemap: true
 };
 

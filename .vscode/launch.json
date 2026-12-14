@@ -2,13 +2,18 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "NoshahiDevs: Extension Development Host",
-      "type": "extensionHost",
+      "name": "NoshahiDevs - Extension Development Host",
+      "type": "pwa-extensionHost",
       "request": "launch",
+      "preLaunchTask": "npm: build",
+      "runtimeExecutable": "${execPath}",
       "args": [
-        "--extensionDevelopmentPath=${workspaceFolder}"
+        "--extensionDevelopmentPath=${workspaceFolder}",
+        "--new-window"
       ],
-      "preLaunchTask": "npm: build"
+      "outFiles": [
+        "${workspaceFolder}/dist/**/*.js"
+      ]
     }
   ]
 }

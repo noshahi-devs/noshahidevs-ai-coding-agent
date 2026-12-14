@@ -10,6 +10,7 @@
   "categories": ["AI", "Chat", "Programming Languages"],
   "main": "./dist/extension.js",
   "activationEvents": [
+    "onStartupFinished",
     "onView:noshahidevs.chatView",
     "onCommand:noshahidevs.openChat",
     "onCommand:noshahidevs.configure",
@@ -28,14 +29,14 @@
       "noshahidevs": [{
         "type": "webview",
         "id": "noshahidevs.chatView",
-        "name": "AI Coding Agent"
+        "name": " AI Coding Agent"
       }]
     },
     "commands": [
-      { "command": "noshahidevs.openChat", "title": "NoshahiDevs: Open AI Coding Agent" },
-      { "command": "noshahidevs.configure", "title": "NoshahiDevs: Configure AI Provider" },
-      { "command": "noshahidevs.fixCurrentError", "title": "NoshahiDevs: Fix This Bug" },
-      { "command": "noshahidevs.undoLastAction", "title": "NoshahiDevs: Undo Last Agent Action" }
+      { "command": "noshahidevs.openChat", "title": "NoshahiDevs - Open AI Coding Agent" },
+      { "command": "noshahidevs.configure", "title": "NoshahiDevs - Configure AI Provider" },
+      { "command": "noshahidevs.fixCurrentError", "title": "NoshahiDevs - Fix This Bug" },
+      { "command": "noshahidevs.undoLastAction", "title": "NoshahiDevs - Undo Last Agent Action" }
     ],
     "menus": {
       "editor/context": [{
@@ -63,10 +64,22 @@
           "default": "qwen2.5-coder:1.5b",
           "description": "OpenAI-compatible model identifier. For Groq, configure the provider to choose a model available to your API key."
         },
+        "noshahidevs.providerModels": {
+          "type": "object",
+          "default": {},
+          "additionalProperties": { "type": "string" },
+          "description": "Optional model override per provider."
+        },
         "noshahidevs.baseUrl": {
           "type": "string",
           "default": "",
-          "description": "Optional custom OpenAI-compatible base URL."
+          "description": "Optional custom provider base URL. For Ollama, enter the server URL such as http://localhost:11434; endpoint suffixes such as /api/chat or /v1 are normalized."
+        },
+        "noshahidevs.providerBaseUrls": {
+          "type": "object",
+          "default": {},
+          "additionalProperties": { "type": "string" },
+          "description": "Optional provider-specific base URL overrides."
         },
         "noshahidevs.autoApproveReads": {
           "type": "boolean",

@@ -17,7 +17,11 @@ export class FileTools {
   async readFile(relativePath: string): Promise<string> {
     const uri = this.resolve(relativePath);
     const document = await vscode.workspace.openTextDocument(uri);
-    return document.getText();
+    return document
+      .getText()
+      .split(/\r?\n/)
+      .map((line, index) => `${index + 1}: ${line}`)
+      .join("\n");
   }
 
   async search(query: string, limit = 30): Promise<string[]> {
@@ -56,6 +60,15 @@ export class FileTools {
     if (!folder) {
       throw new Error("Open a workspace folder before using file tools.");
     }
-    return vscode.Uri.joinPath(folder.uri, relativePath);
+    const segments = relativePath.replace(/\\/g, "/").split("/");
+    if (
+      !relativePath.trim() ||
+      relativePath.startsWith("/") ||
+      /^[a-z]:/i.test(relativePath) ||
+      segments.some((segment) => segment === "..")
+    ) {
+      throw new Error("File paths must stay inside the active workspace.");
+    }
+    return vscode.Uri.joinPath(folder.uri, ...segments.filter(Boolean));
   }
 }

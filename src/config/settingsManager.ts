@@ -1,5 +1,6 @@
 import * as vscode from "vscode";
 import { parseGroqModelIds } from "./groqModels";
+import { defaultOllamaBaseUrl, normalizeOllamaBaseUrl, testOllamaConnection } from "./ollama";
 
 export type ProviderName = "gemini" | "groq" | "openrouter" | "ollama";
 
@@ -25,13 +26,16 @@ const providerDefaults: Record<ProviderName, { baseUrl: string; model: string }>
     model: "deepseek/deepseek-chat-v3-0324:free"
   },
   ollama: {
-    baseUrl: "http://localhost:11434/v1",
+    baseUrl: defaultOllamaBaseUrl,
     model: "qwen2.5-coder:1.5b"
   }
 };
 
 export class SettingsManager {
-  constructor(private readonly secrets: vscode.SecretStorage) {}
+  constructor(
+    private readonly secrets: vscode.SecretStorage,
+    private readonly state?: vscode.Memento
+  ) {}
 
   async getConfig(): Promise<ProviderConfig> {
     const configuration = vscode.workspace.getConfiguration("noshahidevs");
@@ -45,16 +49,107 @@ export class SettingsManager {
       providerModels[provider]?.trim() ||
       configuration.get<string>("model", "").trim() ||
       defaults.model;
-    const customBaseUrl = configuration.get<string>("baseUrl", "").trim();
+    const providerBaseUrls = configuration.get<Partial<Record<ProviderName, string>>>(
+      "providerBaseUrls",
+      {}
+    );
+    const savedOllamaBaseUrl = this.state?.get<string>("noshahidevs.ollamaBaseUrl");
+    const configuredBaseUrl = providerBaseUrls[provider]?.trim() ||
+      (provider === "ollama" && savedOllamaBaseUrl
+        ? savedOllamaBaseUrl
+        : configuration.get<string>("baseUrl", "").trim());
     const apiKey = (await this.secrets.get(`noshahidevs.apiKey.${provider}`)) ?? "";
 
     return {
       provider,
       model,
-      baseUrl: customBaseUrl || defaults.baseUrl,
+      baseUrl: provider === "ollama"
+        ? normalizeOllamaBaseUrl(configuredBaseUrl || defaults.baseUrl)
+        : configuredBaseUrl || defaults.baseUrl,
       apiKey,
       autoApproveReads: configuration.get<boolean>("autoApproveReads", true)
     };
+  }
+
+  async getWebSettings(
+    requestedProvider?: ProviderName
+  ): Promise<{ provider: ProviderName; model: string; ollamaBaseUrl: string }> {
+    const configuration = vscode.workspace.getConfiguration("noshahidevs");
+    const activeProvider = configuration.get<ProviderName>("provider", "ollama");
+    const provider = requestedProvider ?? activeProvider;
+    const providerModels = configuration.get<Partial<Record<ProviderName, string>>>("providerModels", {});
+    const savedOllamaBaseUrl = this.state?.get<string>("noshahidevs.ollamaBaseUrl");
+    const providerBaseUrls = configuration.get<Partial<Record<ProviderName, string>>>("providerBaseUrls", {});
+    const legacyBaseUrl = configuration.get<string>("baseUrl", "").trim();
+    return {
+      provider,
+      model: providerModels[provider]?.trim() ||
+        (provider === activeProvider ? configuration.get<string>("model", "").trim() : "") ||
+        providerDefaults[provider].model,
+      ollamaBaseUrl: normalizeOllamaBaseUrl(
+        savedOllamaBaseUrl ||
+        providerBaseUrls.ollama ||
+        (provider === "ollama" ? legacyBaseUrl : "") ||
+        providerDefaults.ollama.baseUrl
+      )
+    };
+  }
+
+  async saveWebSettings(provider: ProviderName, model: string, ollamaBaseUrl: string): Promise<void> {
+    if (!Object.prototype.hasOwnProperty.call(providerDefaults, provider)) {
+      throw new Error("Select a supported AI provider.");
+    }
+    const normalizedModel = model.trim();
+    if (!normalizedModel) {
+      throw new Error("The model identifier cannot be empty.");
+    }
+    const normalizedOllamaUrl = normalizeOllamaBaseUrl(ollamaBaseUrl);
+    const configuration = vscode.workspace.getConfiguration("noshahidevs");
+    const currentProvider = configuration.get<ProviderName>("provider", "ollama");
+    const providerModels = {
+      ...configuration.get<Partial<Record<ProviderName, string>>>("providerModels", {}),
+      [provider]: normalizedModel
+    };
+    const providerBaseUrls = {
+      ...configuration.get<Partial<Record<ProviderName, string>>>("providerBaseUrls", {})
+    };
+    const legacyBaseUrl = configuration.get<string>("baseUrl", "").trim();
+
+    if (!providerBaseUrls[currentProvider] && legacyBaseUrl) {
+      providerBaseUrls[currentProvider] = currentProvider === "ollama"
+        ? normalizeOllamaBaseUrl(legacyBaseUrl)
+        : legacyBaseUrl;
+    }
+    providerBaseUrls.ollama = normalizedOllamaUrl;
+    const activeBaseUrl = provider === "ollama"
+      ? normalizedOllamaUrl
+      : providerBaseUrls[provider] || providerDefaults[provider].baseUrl;
+
+    await configuration.update("providerModels", providerModels, vscode.ConfigurationTarget.Global);
+    await configuration.update("providerBaseUrls", providerBaseUrls, vscode.ConfigurationTarget.Global);
+    await configuration.update("provider", provider, vscode.ConfigurationTarget.Global);
+    await configuration.update("model", normalizedModel, vscode.ConfigurationTarget.Global);
+    await configuration.update("baseUrl", activeBaseUrl, vscode.ConfigurationTarget.Global);
+    await this.state?.update("noshahidevs.ollamaBaseUrl", normalizedOllamaUrl);
+  }
+
+  async testOllamaConnection(baseUrl: string): Promise<number> {
+    return testOllamaConnection(baseUrl);
+  }
+
+  async saveOllamaBaseUrl(baseUrl: string): Promise<string> {
+    const normalized = normalizeOllamaBaseUrl(baseUrl);
+    const configuration = vscode.workspace.getConfiguration("noshahidevs");
+    const providerBaseUrls = {
+      ...configuration.get<Partial<Record<ProviderName, string>>>("providerBaseUrls", {}),
+      ollama: normalized
+    };
+    await configuration.update("providerBaseUrls", providerBaseUrls, vscode.ConfigurationTarget.Global);
+    await this.state?.update("noshahidevs.ollamaBaseUrl", normalized);
+    if (configuration.get<ProviderName>("provider", "ollama") === "ollama") {
+      await configuration.update("baseUrl", normalized, vscode.ConfigurationTarget.Global);
+    }
+    return normalized;
   }
 
   async configureProvider(): Promise<void> {
@@ -188,6 +283,20 @@ export class SettingsManager {
       );
     }
 
+    if (provider.value !== "groq") {
+      const selectedModel = await vscode.window.showInputBox({
+        prompt: `Model identifier for ${provider.label}`,
+        value: model,
+        ignoreFocusOut: true
+      });
+      if (selectedModel === undefined) {
+        return;
+      }
+      if (selectedModel.trim()) {
+        model = selectedModel.trim();
+      }
+    }
+
     providerModels[selectedProvider] = model;
     await configuration.update(
       "providerModels",
@@ -207,6 +316,50 @@ export class SettingsManager {
       model,
       vscode.ConfigurationTarget.Global
     );
+    const savedBaseUrls = {
+      ...configuration.get<Partial<Record<ProviderName, string>>>("providerBaseUrls", {})
+    };
+    const currentBaseUrl = configuration.get<string>("baseUrl", "").trim();
+    if (!savedBaseUrls[currentProvider] && currentBaseUrl) {
+      savedBaseUrls[currentProvider] = currentProvider === "ollama"
+        ? normalizeOllamaBaseUrl(currentBaseUrl)
+        : currentBaseUrl;
+    }
+    const selectedBaseUrl = savedBaseUrls[selectedProvider] ||
+      providerDefaults[selectedProvider].baseUrl;
+    savedBaseUrls[selectedProvider] = selectedBaseUrl;
+    await configuration.update("providerBaseUrls", savedBaseUrls, vscode.ConfigurationTarget.Global);
+    await configuration.update("baseUrl", selectedBaseUrl, vscode.ConfigurationTarget.Global);
+    if (selectedProvider === "ollama") {
+      await this.state?.update(
+        "noshahidevs.ollamaBaseUrl",
+        normalizeOllamaBaseUrl(selectedBaseUrl)
+      );
+    }
+  }
+
+  async configureModel(): Promise<void> {
+    const configuration = vscode.workspace.getConfiguration("noshahidevs");
+    const provider = configuration.get<ProviderName>("provider", "ollama");
+    const providerModels = configuration.get<Partial<Record<ProviderName, string>>>("providerModels", {});
+    const currentModel =
+      providerModels[provider]?.trim() ||
+      configuration.get<string>("model", "").trim() ||
+      providerDefaults[provider].model;
+    const model = await vscode.window.showInputBox({
+      prompt: `Model identifier for ${provider}`,
+      value: currentModel,
+      ignoreFocusOut: true
+    });
+    if (model === undefined) {
+      return;
+    }
+    if (!model.trim()) {
+      throw new Error("The model identifier cannot be empty.");
+    }
+    providerModels[provider] = model.trim();
+    await configuration.update("providerModels", providerModels, vscode.ConfigurationTarget.Global);
+    await configuration.update("model", model.trim(), vscode.ConfigurationTarget.Global);
   }
 
   private async pickGroqModel(models: string[]): Promise<string | undefined> {

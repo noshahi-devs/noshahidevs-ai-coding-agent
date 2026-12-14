@@ -40,8 +40,78 @@ export const toolRegistry: ToolDefinition[] = [
   {
     type: "function",
     function: {
+      name: "web_search",
+      description: "Search the public web for current information and return the top result titles, URLs, and snippets.",
+      parameters: {
+        type: "object",
+        properties: {
+          query: { type: "string", description: "The search query." },
+          limit: { type: "number", description: "Maximum results to return, from 1 to 10." }
+        },
+        required: ["query"]
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "fetch_url",
+      description: "Inspect readable public webpages. For YouTube watch, Shorts, or youtu.be links, retrieve public title, creator, thumbnail, and description metadata only; video/audio is not streamed.",
+      parameters: {
+        type: "object",
+        properties: { url: { type: "string", description: "A complete public http:// or https:// URL." } },
+        required: ["url"]
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "write_file",
+      description: "Create or replace a file inside the active workspace.",
+      parameters: {
+        type: "object",
+        properties: {
+          path: { type: "string" },
+          content: { type: "string" }
+        },
+        required: ["path", "content"]
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "edit_file",
+      description: "Replace one exact text occurrence inside a workspace file.",
+      parameters: {
+        type: "object",
+        properties: {
+          path: { type: "string" },
+          oldText: { type: "string" },
+          newText: { type: "string" }
+        },
+        required: ["path", "oldText", "newText"]
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "delete_file",
+      description: "Delete a file inside the active workspace.",
+      parameters: {
+        type: "object",
+        properties: { path: { type: "string" } },
+        required: ["path"]
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
       name: "preview_edit",
-      description: "Prepare a file edit and open an accept/reject diff preview.",
+      description: "Legacy alias for write_file; use write_file for new calls.",
       parameters: {
         type: "object",
         properties: {
@@ -64,8 +134,20 @@ export const toolRegistry: ToolDefinition[] = [
   {
     type: "function",
     function: {
+      name: "run_command",
+      description: "Run a command in the active workspace after permission checks.",
+      parameters: {
+        type: "object",
+        properties: { command: { type: "string" } },
+        required: ["command"]
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
       name: "run_terminal",
-      description: "Run a terminal command only after explicit user approval.",
+      description: "Legacy alias for run_command.",
       parameters: {
         type: "object",
         properties: { command: { type: "string" } },

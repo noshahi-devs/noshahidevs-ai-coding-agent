@@ -131,7 +131,7 @@ Codex aur ek aam chatbot mein farq **"Agentic Loop + Tool Calling"** ka hota hai
 * **`views`:** Us icon par click karne se ek `webview` panel (`noshahidevs.chatView`) khulta hai.
 * **`commands`:**
   * `noshahidevs.openChat` (Shortcut: `Ctrl+Shift+L`)
-  * `noshahidevs.fixCurrentError` (Right-click context menu: *"NoshahiDevs: Fix This Bug"*)
+  * `noshahidevs.fixCurrentError` (Right-click context menu: *"NoshahiDevs - Fix This Bug"*)
   * `noshahidevs.explainCode` (Selected code samajhne ke liye)
 
 ### Concept 2: The Agent Loop (`src/agent/agentLoop.ts`)
@@ -174,7 +174,7 @@ Har feature ko in real scenarios par test karein:
 * [ ] **API Key Persistence:** API key save karke VS Code band karein aur dobara kholein—key `SecretStorage` se load honi chahiye.
 * [ ] **Single-File Bug Fix:** Ek `.ts` ya `.cs` file mein jaan-boojh kar syntax ya null-reference bug dalein -> Prompt dein -> Check karein ke diff sahi banta hai aur Accept par file update hoti hai.
 * [ ] **Multi-File Refactoring:** Prompt dein: *"Ek naya `ProductDTO` banao aur `ProductController` mein use karo"* -> Verify karein ke agent ek file create aur doosri edit karta hai.
-* [ ] **Diagnostics Auto-Fix:** Red squiggly error par right-click -> *"NoshahiDevs: Fix This Bug"* -> Verify karein ke error khatam hota hai.
+* [ ] **Diagnostics Auto-Fix:** Red squiggly error par right-click -> *"NoshahiDevs - Fix This Bug"* -> Verify karein ke error khatam hota hai.
 * [ ] **Terminal Command & Loop:** Agent se `dotnet build` ya `npm run build` chalwayein -> Permission prompt aana chahiye -> Build error aane par agent khud dobara fix try kare.
 * [ ] **Checkpoint Revert:** Edit accept karne ke baad **"Undo Last Agent Action"** click karein -> File 100% purani halat mein wapas aani chahiye.
 
