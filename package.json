@@ -7,7 +7,11 @@
   "engines": {
     "vscode": "^1.90.0"
   },
-  "categories": ["AI", "Chat", "Programming Languages"],
+  "categories": [
+    "AI",
+    "Chat",
+    "Programming Languages"
+  ],
   "main": "./dist/extension.js",
   "activationEvents": [
     "onStartupFinished",
@@ -19,43 +23,77 @@
   ],
   "contributes": {
     "viewsContainers": {
-      "activitybar": [{
-        "id": "noshahidevs",
-        "title": "NoshahiDevs",
-        "icon": "media/sidebar-icon.svg"
-      }]
+      "activitybar": [
+        {
+          "id": "noshahidevs",
+          "title": "NoshahiDevs",
+          "icon": "media/sidebar-icon.svg"
+        }
+      ]
     },
     "views": {
-      "noshahidevs": [{
-        "type": "webview",
-        "id": "noshahidevs.chatView",
-        "name": " AI Coding Agent"
-      }]
+      "noshahidevs": [
+        {
+          "type": "webview",
+          "id": "noshahidevs.chatView",
+          "name": " AI Coding Agent"
+        }
+      ]
     },
     "commands": [
-      { "command": "noshahidevs.openChat", "title": "NoshahiDevs - Open AI Coding Agent" },
-      { "command": "noshahidevs.configure", "title": "NoshahiDevs - Configure AI Provider" },
-      { "command": "noshahidevs.fixCurrentError", "title": "NoshahiDevs - Fix This Bug" },
-      { "command": "noshahidevs.undoLastAction", "title": "NoshahiDevs - Undo Last Agent Action" }
+      {
+        "command": "noshahidevs.openChat",
+        "title": "NoshahiDevs - Open AI Coding Agent"
+      },
+      {
+        "command": "noshahidevs.configure",
+        "title": "NoshahiDevs - Configure AI Provider"
+      },
+      {
+        "command": "noshahidevs.fixCurrentError",
+        "title": "NoshahiDevs - Fix This Bug"
+      },
+      {
+        "command": "noshahidevs.undoLastAction",
+        "title": "NoshahiDevs - Undo Last Agent Action"
+      }
     ],
     "menus": {
-      "editor/context": [{
-        "command": "noshahidevs.fixCurrentError",
-        "group": "navigation"
-      }]
+      "editor/context": [
+        {
+          "command": "noshahidevs.fixCurrentError",
+          "group": "navigation"
+        }
+      ]
     },
-    "keybindings": [{
-      "command": "noshahidevs.openChat",
-      "key": "ctrl+shift+l",
-      "mac": "cmd+shift+l"
-    }],
+    "keybindings": [
+      {
+        "command": "noshahidevs.openChat",
+        "key": "ctrl+shift+l",
+        "mac": "cmd+shift+l"
+      }
+    ],
     "configuration": {
       "title": "NoshahiDevs",
       "properties": {
         "noshahidevs.provider": {
           "type": "string",
-          "enum": ["gemini", "groq", "openrouter", "ollama"],
-          "enumDescriptions": ["Google Gemini", "Groq Cloud", "OpenRouter", "Ollama local"],
+          "enum": [
+            "gemini",
+            "groq",
+            "openrouter",
+            "ollama",
+            "openai",
+            "anthropic"
+          ],
+          "enumDescriptions": [
+            "Google Gemini",
+            "Groq Cloud",
+            "OpenRouter",
+            "Ollama local",
+            "OpenAI",
+            "Anthropic"
+          ],
           "default": "ollama",
           "description": "AI provider used for agent requests."
         },
@@ -67,7 +105,9 @@
         "noshahidevs.providerModels": {
           "type": "object",
           "default": {},
-          "additionalProperties": { "type": "string" },
+          "additionalProperties": {
+            "type": "string"
+          },
           "description": "Optional model override per provider."
         },
         "noshahidevs.baseUrl": {
@@ -78,8 +118,49 @@
         "noshahidevs.providerBaseUrls": {
           "type": "object",
           "default": {},
-          "additionalProperties": { "type": "string" },
+          "additionalProperties": {
+            "type": "string"
+          },
           "description": "Optional provider-specific base URL overrides."
+        },
+        "noshahidevs.routing": {
+          "type": "object",
+          "default": {},
+          "properties": {
+            "codingModel": {
+              "type": "string",
+              "default": ""
+            },
+            "visionModel": {
+              "type": "string",
+              "default": ""
+            },
+            "reasoningModel": {
+              "type": "string",
+              "default": ""
+            }
+          },
+          "description": "Three model slots for coding, vision, and reasoning routes."
+        },
+        "noshahidevs.database": {
+          "type": "object",
+          "default": {},
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "sqlite",
+                "postgres",
+                "sqlserver"
+              ],
+              "default": "sqlite"
+            },
+            "sqlitePath": {
+              "type": "string",
+              "default": ""
+            }
+          },
+          "description": "Read-only database schema inspection configuration."
         },
         "noshahidevs.autoApproveReads": {
           "type": "boolean",
@@ -93,7 +174,15 @@
     "color": "#2B2B2B",
     "theme": "dark"
   },
-  "keywords": ["ai", "coding agent", "codex", "bug fix", "noshahidevs", "dotnet", "angular"],
+  "keywords": [
+    "ai",
+    "coding agent",
+    "codex",
+    "bug fix",
+    "noshahidevs",
+    "dotnet",
+    "angular"
+  ],
   "scripts": {
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
@@ -104,15 +193,23 @@
     "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\""
   },
   "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^20.14.0",
     "@types/vscode": "^1.90.0",
+    "@vscode/vsce": "^3.0.0",
     "esbuild": "^0.21.5",
-    "typescript": "^5.5.2",
-    "@vscode/vsce": "^3.0.0"
+    "typescript": "^5.5.2"
   },
   "repository": {
     "type": "git",
     "url": "https://github.com/noshahi-devs/noshahidevs-ai-coding-agent.git"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "better-sqlite3": "^13.2.0",
+    "pg": "^8.23.1",
+    "playwright-core": "^1.66.0",
+    "tedious": "^20.4.4"
+  }
 }

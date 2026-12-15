@@ -244,6 +244,9 @@ header button:hover { background: #ffffff12; }
 .settings-heading button { width: 28px; height: 28px; background: transparent; color: var(--vscode-foreground, var(--cream)); font-size: 21px; }
 .settings-field { display: flex; flex-direction: column; gap: 5px; margin: 0 0 12px; color: var(--vscode-descriptionForeground, var(--muted)); font-size: 11px; font-weight: 650; }
 .settings-field input, .settings-field select { width: 100%; min-height: 32px; padding: 6px 8px; border: 1px solid var(--vscode-input-border, var(--line)); border-radius: 5px; background: var(--vscode-input-background, var(--surface)); color: var(--vscode-input-foreground, var(--cream)); font: inherit; }
+.routing-heading { display: flex; align-items: baseline; justify-content: space-between; margin: 10px 0 7px; padding-top: 10px; border-top: 1px solid var(--line); color: var(--vscode-foreground, var(--cream)); font-size: 11px; font-weight: 750; }
+.routing-heading small { color: var(--muted); font-size: 9px; font-weight: 600; text-transform: uppercase; letter-spacing: .45px; }
+#settings-api-key-row[hidden], .settings-ollama-row[hidden] { display: none; }
 .settings-ollama-row[hidden] { display: none; }
 .settings-test-button { min-height: 29px; padding: 5px 9px; border: 1px solid var(--vscode-button-border, var(--line)); background: var(--vscode-button-secondaryBackground, var(--surface)); color: var(--vscode-button-secondaryForeground, var(--cream)); font-size: 11px; }
 .settings-test-button:hover { background: var(--vscode-button-secondaryHoverBackground, #ffffff18); }

@@ -1,17 +1,22 @@
 import * as vscode from "vscode";
 import { SettingsManager } from "../config/settingsManager";
-import { ChatMessage, LlmClient, parseToolCallFallback, ToolCall } from "./llmClient";
+import { ChatContentPart, ChatMessage, LlmClient, parseToolCallFallback, ToolCall } from "./llmClient";
+import { selectModelRoute } from "./modelRouter";
 import { buildSystemPrompt } from "./promptBuilder";
 import { toolRegistry } from "../tools/toolRegistry";
 import { FileTools } from "../tools/fileTools";
 import { DiffTools } from "../tools/diffTools";
 import { CheckpointManager } from "../utils/checkpointManager";
-import { getDiagnostics } from "../tools/diagnosticsTool";
+import { getDiagnostics, getDiagnosticsForPath } from "../tools/diagnosticsTool";
+import { replaceExactText } from "../tools/editPatch";
 import { runTerminal } from "../tools/terminalTool";
 import { WorkspaceChanges } from "../tools/workspaceChanges";
 import { formatToolResultForModel, markToolCallSeen } from "./agentLoopHelpers";
 import { fetchPublicUrl } from "../tools/fetchUrl";
 import { searchPublicWeb } from "../tools/webSearch";
+import { inspectWebpage } from "../tools/inspectWebpage";
+import { formatSchemaSummary, inspectSqliteSchema } from "../tools/dbSchemaTool";
+import { McpManager } from "../tools/mcpManager";
 
 const repeatedToolCallFeedback =
   "You already ran this exact search/tool. Do NOT call any more tools. Provide your final answer to the user now.";
@@ -27,6 +32,8 @@ export interface ToolApprovalRequest {
 
 export class AgentLoop {
   private readonly fileTools = new FileTools();
+  private readonly selfHealRetries = new Map<string, number>();
+  private readonly mcp = new McpManager();
 
   constructor(
     private readonly settings: SettingsManager,
@@ -38,13 +45,30 @@ export class AgentLoop {
     private readonly signal: AbortSignal
   ) {}
 
-  async run(prompt: string): Promise<void> {
+  async run(prompt: string, imageDataUrls: string[] = []): Promise<void> {
     const config = await this.settings.getConfig();
     const llm = new LlmClient(config);
+    const selectedRoute = selectModelRoute(prompt, imageDataUrls.length > 0, config);
+    let activeRouteModel = selectedRoute.model;
+    const mcpTools = await this.mcp.discover();
+    const agentTools = [...toolRegistry, ...mcpTools.tools];
+    const userContent: string | ChatContentPart[] = imageDataUrls.length
+      ? [
+          { type: "text", text: prompt },
+          ...imageDataUrls.map((url): ChatContentPart => ({
+            type: "image_url",
+            image_url: { url }
+          }))
+        ]
+      : prompt;
     const messages: ChatMessage[] = [
       { role: "system", content: await buildSystemPrompt(this.fileTools) },
-      { role: "user", content: prompt }
+      { role: "user", content: userContent }
     ];
+    this.post({ type: "activity", text: `Routing: ${selectedRoute.route}` });
+    if (mcpTools.serverCount > 0) {
+      this.post({ type: "activity", text: `MCP: ${mcpTools.serverCount} server${mcpTools.serverCount === 1 ? "" : "s"} connected` });
+    }
     const seenToolCalls = new Set<string>();
     let forceFinalResponse = false;
     let forcedFinalFeedback = repeatedToolCallFeedback;
@@ -59,15 +83,16 @@ export class AgentLoop {
       }
       const response = await llm.chat(
         messages,
-        forceFinalResponse ? [] : toolRegistry,
+        forceFinalResponse ? [] : agentTools,
         this.signal,
-        (text) => this.post({ type: "assistantDelta", id: streamId, text })
+        (text) => this.post({ type: "assistantDelta", id: streamId, text }),
+        activeRouteModel
       );
       messages.push(response);
 
       const toolCalls = response.tool_calls ?? [];
       if (forceFinalResponse) {
-        const content = response.content?.trim() ?? "";
+        const content = this.getTextContent(response.content).trim();
         const finalText = content && parseToolCallFallback(content).length === 0
           ? content
           : "I stopped a repeated tool call to avoid doing the same work again. Please review the results above and tell me what you would like me to do next.";
@@ -91,18 +116,19 @@ export class AgentLoop {
         this.post({
           type: "assistant",
           id: streamId,
-          text: this.replaceNetworkRefusal(response.content ?? "Task completed.", failedNetworkRequest)
+          text: this.replaceNetworkRefusal(this.getTextContent(response.content) || "Task completed.", failedNetworkRequest)
         });
         return;
       }
+      const responseText = this.getTextContent(response.content);
       if (
-        response.content?.trim() &&
-        parseToolCallFallback(response.content).length === 0
+        responseText.trim() &&
+        parseToolCallFallback(responseText).length === 0
       ) {
         this.post({
           type: "assistant",
           id: streamId,
-          text: this.replaceNetworkRefusal(response.content)
+          text: this.replaceNetworkRefusal(responseText)
         });
       }
 
@@ -135,6 +161,27 @@ export class AgentLoop {
         } else {
           try {
             result = await this.executeTool(toolCall);
+            if (toolCall.function.name === "inspect_webpage") {
+              try {
+                const inspection = JSON.parse(result) as { screenshotDataUrl?: string };
+                if (inspection.screenshotDataUrl) {
+                  activeRouteModel = config.visionModel || config.model;
+                  this.post({ type: "activity", text: "Routing: Vision" });
+                  messages.push({
+                    role: "user",
+                    content: [
+                      { type: "text", text: "Analyze this captured webpage screenshot for the requested UI layout and CSS fixes." },
+                      {
+                        type: "image_url",
+                        image_url: { url: inspection.screenshotDataUrl }
+                      }
+                    ]
+                  });
+                }
+              } catch {
+                // Inspection results are already valid JSON; keep the fallback if parsing fails.
+              }
+            }
             if (/^(?:Write|Deletion|Command) rejected/.test(result)) {
               success = false;
             }
@@ -186,9 +233,11 @@ export class AgentLoop {
       return "Inspecting workspace...";
     }
     if (name === "fetch_url") return "Inspecting URL...";
+    if (name === "inspect_webpage") return "Capturing UI screenshot & DOM...";
     if (name === "web_search") return "Searching the web...";
     if (name === "run_command" || name === "run_terminal") return "Running command...";
     if (name === "get_diagnostics") return "Checking diagnostics...";
+    if (name === "inspect_db_schema") return "Inspecting database schema...";
     if (name === "write_file" || name === "edit_file" || name === "preview_edit" || name === "delete_file") {
       return "Updating files...";
     }
@@ -263,11 +312,25 @@ export class AgentLoop {
         const uri = this.fileTools.resolve(args.path);
         const document = await vscode.workspace.openTextDocument(uri);
         const current = document.getText();
-        const occurrences = current.split(args.oldText).length - 1;
-        if (occurrences !== 1) {
-          throw new Error(`edit_file expected one exact match in ${args.path}, found ${occurrences}.`);
+        const updated = replaceExactText(current, args.oldText, args.newText, args.path);
+        return await this.writeFile(args.path, updated, false);
+      }
+      case "inspect_db_schema": {
+        const configuration = vscode.workspace.getConfiguration("noshahidevs");
+        const database = configuration.get<{ type?: string; sqlitePath?: string }>("database", {});
+        if (database.type && database.type !== "sqlite") {
+          return JSON.stringify({
+            supported: false,
+            message: `${database.type} schema inspection requires its connection settings. PostgreSQL and SQL Server support will use environment/VS Code connection values in the next step.`,
+            readOnly: true
+          });
         }
-        return await this.writeFile(args.path, current.replace(args.oldText, args.newText), false);
+        if (!database.sqlitePath) {
+          throw new Error("Configure noshahidevs.database.sqlitePath in VS Code Settings.");
+        }
+        const uri = this.fileTools.resolve(database.sqlitePath);
+        const schema = await inspectSqliteSchema(uri.fsPath);
+        return formatSchemaSummary(schema);
       }
       case "delete_file": {
         if (typeof args.path !== "string") {
@@ -288,6 +351,23 @@ export class AgentLoop {
       }
       case "get_diagnostics":
         return JSON.stringify(getDiagnostics());
+      case "inspect_webpage": {
+        if (typeof args.url !== "string") {
+          throw new Error("inspect_webpage requires a URL string.");
+        }
+        const approved = await this.authorize({
+          kind: "network",
+          title: "Inspect live webpage",
+          detail: args.url
+        });
+        if (!approved) throw new Error(`Webpage inspection was not approved for ${args.url}.`);
+        const result = await inspectWebpage(
+          args.url,
+          this.signal,
+          typeof args.selector === "string" ? args.selector : undefined
+        );
+        return JSON.stringify(result);
+      }
       case "fetch_url": {
         if (typeof args.url !== "string") {
           throw new Error("fetch_url requires a public URL string.");
@@ -340,6 +420,15 @@ export class AgentLoop {
         }
       }
       default:
+        if (name.startsWith("mcp_")) {
+          const approved = await this.authorize({
+            kind: "command",
+            title: "Run MCP tool",
+            detail: `${name}\n${JSON.stringify(args)}`
+          });
+          if (!approved) return `MCP tool rejected: ${name}.`;
+          return await this.mcp.callTool(name, args);
+        }
         throw new Error(`Unknown tool: ${name}`);
     }
   }
@@ -376,7 +465,22 @@ export class AgentLoop {
     }
     await this.changes.write(uri, content, createIfMissing);
     this.publishChanges();
-    return `Updated ${path}.`;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    const errors = getDiagnosticsForPath(path).filter((item) => item.severity === "Error");
+    if (errors.length === 0) {
+      this.selfHealRetries.delete(path);
+      return `Updated ${path}. Diagnostics: 0 errors.`;
+    }
+    const retryCount = (this.selfHealRetries.get(path) ?? 0) + 1;
+    this.selfHealRetries.set(path, retryCount);
+    const capped = retryCount >= 3;
+    const details = errors
+      .slice(0, 20)
+      .map((item) => `Line ${item.line}: ${item.message}`)
+      .join("\n");
+    return capped
+      ? `Updated ${path}. Diagnostics found ${errors.length} error(s) after 3 self-heal attempts; stop retrying this file:\n${details}`
+      : `Updated ${path}. Diagnostics found ${errors.length} error(s). Fix these exact errors before finishing:\n${details}`;
   }
 
   private publishChanges(): void {
@@ -393,5 +497,14 @@ export class AgentLoop {
     if (this.signal.aborted) {
       throw new Error("Generation stopped.");
     }
+  }
+
+  private getTextContent(content: string | ChatContentPart[] | null): string {
+    if (typeof content === "string") return content;
+    if (!Array.isArray(content)) return "";
+    return content
+      .filter((part): part is { type: "text"; text: string } => part.type === "text")
+      .map((part) => part.text)
+      .join("");
   }
 }

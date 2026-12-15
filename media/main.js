@@ -25,6 +25,11 @@ const ollamaBaseUrl = document.getElementById("ollama-base-url");
 const ollamaConnectionStatus = document.getElementById("ollama-connection-status");
 const settingsMessage = document.getElementById("settings-message");
 const settingsSaveButton = document.getElementById("settings-save");
+const settingsCodingModel = document.getElementById("settings-coding-model");
+const settingsVisionModel = document.getElementById("settings-vision-model");
+const settingsReasoningModel = document.getElementById("settings-reasoning-model");
+const settingsApiKey = document.getElementById("settings-api-key");
+const settingsApiKeyRow = document.getElementById("settings-api-key-row");
 const welcomeTemplate = document.querySelector(".welcome")?.cloneNode(true);
 const splashStartedAt = performance.now();
 let splashDismissScheduled = false;
@@ -76,6 +81,7 @@ function closeSettings() {
 
 function updateSettingsProviderVisibility() {
   ollamaUrlRow.hidden = settingsProvider.value !== "ollama";
+  settingsApiKeyRow.hidden = settingsProvider.value === "ollama";
 }
 
 function saveOllamaUrlIfChanged() {
@@ -117,7 +123,11 @@ document.getElementById("settings-form").addEventListener("submit", (event) => {
     type: "saveSettings",
     provider: settingsProvider.value,
     model: settingsModel.value,
-    ollamaBaseUrl: ollamaBaseUrl.value
+    ollamaBaseUrl: ollamaBaseUrl.value,
+    apiKey: settingsApiKey.value,
+    codingModel: settingsCodingModel.value,
+    visionModel: settingsVisionModel.value,
+    reasoningModel: settingsReasoningModel.value
   });
 });
 window.setTimeout(() => {
@@ -943,6 +953,13 @@ window.addEventListener("message", (event) => {
     settingsProvider.value = message.provider;
     settingsModel.value = message.model;
     ollamaBaseUrl.value = message.ollamaBaseUrl;
+    settingsApiKey.value = "";
+    settingsApiKey.placeholder = message.apiKeyConfigured
+      ? "Saved securely — enter to replace"
+      : "Enter API key";
+    settingsCodingModel.value = message.routing?.codingModel ?? "";
+    settingsVisionModel.value = message.routing?.visionModel ?? "";
+    settingsReasoningModel.value = message.routing?.reasoningModel ?? "";
     savedOllamaBaseUrl = message.ollamaBaseUrl;
     requestedOllamaBaseUrl = "";
     updateSettingsProviderVisibility();
@@ -952,6 +969,10 @@ window.addEventListener("message", (event) => {
     settingsProvider.value = message.settings.provider;
     settingsModel.value = message.settings.model;
     ollamaBaseUrl.value = message.settings.ollamaBaseUrl;
+    settingsApiKey.value = "";
+    settingsCodingModel.value = message.settings.routing?.codingModel ?? "";
+    settingsVisionModel.value = message.settings.routing?.visionModel ?? "";
+    settingsReasoningModel.value = message.settings.routing?.reasoningModel ?? "";
     savedOllamaBaseUrl = message.settings.ollamaBaseUrl;
     requestedOllamaBaseUrl = "";
     updateSettingsProviderVisibility();

@@ -16,3 +16,13 @@ export function getDiagnostics(): Array<{
     }))
   );
 }
+
+export function getDiagnosticsForPath(path: string): Array<{
+  line: number;
+  severity: string;
+  message: string;
+}> {
+  return getDiagnostics()
+    .filter((item) => item.path.replace(/\\/g, "/") === path.replace(/\\/g, "/"))
+    .filter((item) => item.severity === "Error" || item.severity === "Warning");
+}

@@ -168,10 +168,17 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
           case "saveSettings":
             try {
               const provider = String(message.provider) as ProviderName;
+              const apiKey = String(message.apiKey ?? "").trim();
+              if (apiKey) await this.settings.saveApiKey(provider, apiKey);
               await this.settings.saveWebSettings(
                 provider,
                 String(message.model ?? ""),
-                String(message.ollamaBaseUrl ?? "")
+                String(message.ollamaBaseUrl ?? ""),
+                {
+                  codingModel: String(message.codingModel ?? ""),
+                  visionModel: String(message.visionModel ?? ""),
+                  reasoningModel: String(message.reasoningModel ?? "")
+                }
               );
               this.post({ type: "settingsSaved", settings: await this.settings.getWebSettings() });
               await this.sendStatus();
@@ -335,7 +342,10 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
         (request) => this.authorize(request),
         controller.signal
       );
-      await agent.run(request);
+      await agent.run(
+        request,
+        imageAttachments.map((item) => item.content)
+      );
     } catch (error) {
       const requestError = error instanceof ProviderRequestError ? error : undefined;
       this.logDiagnostic("Provider request failed", error, requestError?.detail);
@@ -944,10 +954,25 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
             <option value="gemini">Gemini</option>
             <option value="groq">Groq</option>
             <option value="openrouter">OpenRouter</option>
+            <option value="openai">OpenAI</option>
+            <option value="anthropic">Anthropic</option>
           </select>
         </label>
         <label class="settings-field" for="settings-model">Model
           <input id="settings-model" name="model" type="text" autocomplete="off" required />
+        </label>
+        <label id="settings-api-key-row" class="settings-field" for="settings-api-key">API key
+          <input id="settings-api-key" name="apiKey" type="password" autocomplete="off" placeholder="Saved securely in VS Code" />
+        </label>
+        <div class="routing-heading"><span>Task routing</span><small>Optional overrides</small></div>
+        <label class="settings-field" for="settings-coding-model">Coding & edits
+          <input id="settings-coding-model" name="codingModel" type="text" autocomplete="off" placeholder="Uses primary model" />
+        </label>
+        <label class="settings-field" for="settings-vision-model">Vision
+          <input id="settings-vision-model" name="visionModel" type="text" autocomplete="off" placeholder="Uses primary model" />
+        </label>
+        <label class="settings-field" for="settings-reasoning-model">Reasoning & architecture
+          <input id="settings-reasoning-model" name="reasoningModel" type="text" autocomplete="off" placeholder="Uses primary model" />
         </label>
         <div id="ollama-url-row" class="settings-ollama-row" hidden>
           <label class="settings-field" for="ollama-base-url">Ollama Base URL

@@ -67,6 +67,21 @@ export const toolRegistry: ToolDefinition[] = [
   {
     type: "function",
     function: {
+      name: "inspect_webpage",
+      description: "Open a local or public webpage in a headless browser and capture screenshot, DOM/CSS, console, and failed-network summaries.",
+      parameters: {
+        type: "object",
+        properties: {
+          url: { type: "string", description: "A complete HTTP or HTTPS URL." },
+          selector: { type: "string", description: "Optional CSS selector to inspect." }
+        },
+        required: ["url"]
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
       name: "write_file",
       description: "Create or replace a file inside the active workspace.",
       parameters: {
@@ -120,6 +135,20 @@ export const toolRegistry: ToolDefinition[] = [
           createIfMissing: { type: "boolean" }
         },
         required: ["path", "content"]
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "inspect_db_schema",
+      description: "Inspect configured SQLite/Postgres/SQL Server database schema in strict read-only mode.",
+      parameters: {
+        type: "object",
+        properties: {
+          table: { type: "string", description: "Optional table name filter." }
+        },
+        required: []
       }
     }
   },

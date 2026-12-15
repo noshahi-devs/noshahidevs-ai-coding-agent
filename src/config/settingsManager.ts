@@ -2,7 +2,7 @@ import * as vscode from "vscode";
 import { parseGroqModelIds } from "./groqModels";
 import { defaultOllamaBaseUrl, normalizeOllamaBaseUrl, testOllamaConnection } from "./ollama";
 
-export type ProviderName = "gemini" | "groq" | "openrouter" | "ollama";
+export type ProviderName = "gemini" | "groq" | "openrouter" | "ollama" | "openai" | "anthropic";
 
 export interface ProviderConfig {
   provider: ProviderName;
@@ -10,9 +10,12 @@ export interface ProviderConfig {
   baseUrl: string;
   apiKey: string;
   autoApproveReads: boolean;
+  codingModel?: string;
+  visionModel?: string;
+  reasoningModel?: string;
 }
 
-const providerDefaults: Record<ProviderName, { baseUrl: string; model: string }> = {
+export const providerDefaults: Record<ProviderName, { baseUrl: string; model: string }> = {
   gemini: {
     baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai/",
     model: "gemini-2.5-flash"
@@ -28,6 +31,14 @@ const providerDefaults: Record<ProviderName, { baseUrl: string; model: string }>
   ollama: {
     baseUrl: defaultOllamaBaseUrl,
     model: "qwen2.5-coder:1.5b"
+  },
+  openai: {
+    baseUrl: "https://api.openai.com/v1",
+    model: "gpt-4.1-mini"
+  },
+  anthropic: {
+    baseUrl: "https://api.anthropic.com/v1",
+    model: "claude-sonnet-4-20250514"
   }
 };
 
@@ -59,6 +70,11 @@ export class SettingsManager {
         ? savedOllamaBaseUrl
         : configuration.get<string>("baseUrl", "").trim());
     const apiKey = (await this.secrets.get(`noshahidevs.apiKey.${provider}`)) ?? "";
+    const routing = configuration.get<{
+      codingModel?: string;
+      visionModel?: string;
+      reasoningModel?: string;
+    }>("routing", {});
 
     return {
       provider,
@@ -67,13 +83,16 @@ export class SettingsManager {
         ? normalizeOllamaBaseUrl(configuredBaseUrl || defaults.baseUrl)
         : configuredBaseUrl || defaults.baseUrl,
       apiKey,
-      autoApproveReads: configuration.get<boolean>("autoApproveReads", true)
+      autoApproveReads: configuration.get<boolean>("autoApproveReads", true),
+      codingModel: routing.codingModel?.trim() || model,
+      visionModel: routing.visionModel?.trim() || model,
+      reasoningModel: routing.reasoningModel?.trim() || model
     };
   }
 
   async getWebSettings(
     requestedProvider?: ProviderName
-  ): Promise<{ provider: ProviderName; model: string; ollamaBaseUrl: string }> {
+  ): Promise<{ provider: ProviderName; model: string; ollamaBaseUrl: string; apiKeyConfigured: boolean; routing: { codingModel: string; visionModel: string; reasoningModel: string } }> {
     const configuration = vscode.workspace.getConfiguration("noshahidevs");
     const activeProvider = configuration.get<ProviderName>("provider", "ollama");
     const provider = requestedProvider ?? activeProvider;
@@ -81,6 +100,7 @@ export class SettingsManager {
     const savedOllamaBaseUrl = this.state?.get<string>("noshahidevs.ollamaBaseUrl");
     const providerBaseUrls = configuration.get<Partial<Record<ProviderName, string>>>("providerBaseUrls", {});
     const legacyBaseUrl = configuration.get<string>("baseUrl", "").trim();
+    const routing = configuration.get<{ codingModel?: string; visionModel?: string; reasoningModel?: string }>("routing", {});
     return {
       provider,
       model: providerModels[provider]?.trim() ||
@@ -91,11 +111,23 @@ export class SettingsManager {
         providerBaseUrls.ollama ||
         (provider === "ollama" ? legacyBaseUrl : "") ||
         providerDefaults.ollama.baseUrl
-      )
+      ),
+      apiKeyConfigured: provider !== "ollama" &&
+        Boolean(await this.secrets.get(`noshahidevs.apiKey.${provider}`)),
+      routing: {
+        codingModel: routing.codingModel?.trim() ?? "",
+        visionModel: routing.visionModel?.trim() ?? "",
+        reasoningModel: routing.reasoningModel?.trim() ?? ""
+      }
     };
   }
 
-  async saveWebSettings(provider: ProviderName, model: string, ollamaBaseUrl: string): Promise<void> {
+  async saveWebSettings(
+    provider: ProviderName,
+    model: string,
+    ollamaBaseUrl: string,
+    routing: { codingModel?: string; visionModel?: string; reasoningModel?: string } = {}
+  ): Promise<void> {
     if (!Object.prototype.hasOwnProperty.call(providerDefaults, provider)) {
       throw new Error("Select a supported AI provider.");
     }
@@ -130,11 +162,23 @@ export class SettingsManager {
     await configuration.update("provider", provider, vscode.ConfigurationTarget.Global);
     await configuration.update("model", normalizedModel, vscode.ConfigurationTarget.Global);
     await configuration.update("baseUrl", activeBaseUrl, vscode.ConfigurationTarget.Global);
+    await configuration.update("routing", {
+      codingModel: routing.codingModel?.trim() ?? "",
+      visionModel: routing.visionModel?.trim() ?? "",
+      reasoningModel: routing.reasoningModel?.trim() ?? ""
+    }, vscode.ConfigurationTarget.Global);
     await this.state?.update("noshahidevs.ollamaBaseUrl", normalizedOllamaUrl);
   }
 
   async testOllamaConnection(baseUrl: string): Promise<number> {
     return testOllamaConnection(baseUrl);
+  }
+
+  async saveApiKey(provider: ProviderName, apiKey: string): Promise<void> {
+    if (provider === "ollama") return;
+    const trimmed = apiKey.trim();
+    if (!trimmed) throw new Error("API key cannot be empty.");
+    await this.secrets.store(`noshahidevs.apiKey.${provider}`, trimmed);
   }
 
   async saveOllamaBaseUrl(baseUrl: string): Promise<string> {
@@ -158,6 +202,8 @@ export class SettingsManager {
         { label: "Gemini", value: "gemini" as const },
         { label: "Groq", value: "groq" as const },
         { label: "OpenRouter", value: "openrouter" as const },
+        { label: "OpenAI", value: "openai" as const },
+        { label: "Anthropic", value: "anthropic" as const },
         { label: "Ollama", value: "ollama" as const }
       ],
       { placeHolder: "Choose an AI provider" }

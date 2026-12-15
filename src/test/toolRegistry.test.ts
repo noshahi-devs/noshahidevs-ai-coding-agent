@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { toolRegistry } from "../tools/toolRegistry";
 import { parseGroqModelIds } from "../config/groqModels";
+import { truncateInspectionPayload, validateInspectionUrl } from "../tools/inspectWebpage";
+import { assertReadOnlySql, formatSchemaSummary } from "../tools/dbSchemaTool";
 
 test("tool registry exposes the required agent tools", () => {
   const names = new Set(
@@ -13,6 +15,8 @@ test("tool registry exposes the required agent tools", () => {
     "search_files",
     "web_search",
     "fetch_url",
+    "inspect_webpage",
+    "inspect_db_schema",
     "write_file",
     "edit_file",
     "delete_file",
@@ -48,4 +52,28 @@ test("tool parameters include required edit fields", () => {
     (previewEdit.function.parameters as { required: string[] }).required,
     ["path", "content"]
   );
+});
+
+test("webpage inspection validates URLs and truncates payload output", () => {
+  assert.equal(validateInspectionUrl("http://localhost:3000"), "http://localhost:3000/");
+  assert.throws(() => validateInspectionUrl("file:///C:/temp/page.html"), /only allows HTTP/);
+  assert.throws(() => validateInspectionUrl("https://user:pass@example.com"), /credentials/);
+  const payload = truncateInspectionPayload({
+    url: "http://localhost:3000",
+    title: "Test",
+    domSummary: "x".repeat(13000),
+    consoleErrors: ["e".repeat(1500)],
+    failedRequests: ["f".repeat(1500)]
+  }, 100);
+  assert.equal(payload.domSummary.length, 100);
+  assert.equal(payload.consoleErrors[0].length, 1000);
+  assert.equal(payload.failedRequests[0].length, 1000);
+});
+
+test("database schema formatting and read-only guard enforce safe SQL", () => {
+  assert.doesNotThrow(() => assertReadOnlySql("SELECT id, name FROM users"));
+  assert.doesNotThrow(() => assertReadOnlySql("WITH active AS (SELECT * FROM users) SELECT * FROM active"));
+  assert.throws(() => assertReadOnlySql("DELETE FROM users"), /read-only|Read-only/i);
+  assert.throws(() => assertReadOnlySql("ALTER TABLE users ADD age int"), /read-only|Read-only/i);
+  assert.match(formatSchemaSummary([{ table: "users", columns: [{ name: "id" }] }]), /"table": "users"/);
 });

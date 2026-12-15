@@ -1,8 +1,12 @@
 import { ProviderConfig } from "../config/settingsManager";
 
+export type ChatContentPart =
+  | { type: "text"; text: string }
+  | { type: "image_url"; image_url: { url: string } };
+
 export interface ChatMessage {
   role: "system" | "user" | "assistant" | "tool";
-  content: string | null;
+  content: string | ChatContentPart[] | null;
   name?: string;
   tool_call_id?: string;
   tool_calls?: ToolCall[];
@@ -89,12 +93,17 @@ export class LlmClient {
     messages: ChatMessage[],
     tools: ToolDefinition[],
     signal?: AbortSignal,
-    onDelta?: (content: string) => void
+    onDelta?: (content: string) => void,
+    modelOverride?: string
   ): Promise<ChatMessage> {
     if (this.config.provider !== "ollama" && !this.config.apiKey) {
       throw new Error(
         "No API key configured. Run NoshahiDevs - Configure AI Provider."
       );
+    }
+
+    if (this.config.provider === "anthropic") {
+      return this.chatAnthropic(messages, tools, signal, modelOverride);
     }
 
     const baseUrl = this.config.baseUrl.replace(/\/+$/, "");
@@ -125,7 +134,7 @@ export class LlmClient {
         headers,
         signal: requestController.signal,
         body: JSON.stringify({
-          model: this.config.model,
+          model: modelOverride || this.config.model,
           messages,
           tools,
           tool_choice: tools.length > 0 ? "auto" : "none",
@@ -273,6 +282,95 @@ export class LlmClient {
     return fallbackCalls.length > 0
       ? { ...message, content: null, tool_calls: fallbackCalls }
       : message;
+  }
+
+  private async chatAnthropic(
+    messages: ChatMessage[],
+    tools: ToolDefinition[],
+    signal?: AbortSignal,
+    modelOverride?: string
+  ): Promise<ChatMessage> {
+    const system = messages
+      .filter((message) => message.role === "system")
+      .map((message) => typeof message.content === "string" ? message.content : "")
+      .filter(Boolean)
+      .join("\n\n");
+    const anthropicMessages = messages
+      .filter((message) => message.role !== "system")
+      .map((message) => ({
+        role: message.role === "assistant" ? "assistant" : "user",
+        content: Array.isArray(message.content)
+          ? message.content.map((part) => {
+              if (part.type === "text") return { type: "text", text: part.text };
+              const match = /^data:(image\/[^;]+);base64,(.+)$/.exec(part.image_url.url);
+              return match
+                ? {
+                    type: "image",
+                    source: { type: "base64", media_type: match[1], data: match[2] }
+                  }
+                : { type: "text", text: "[Image unavailable]" };
+            })
+          : [{ type: "text", text: message.content ?? "" }]
+      }));
+    const requestController = new AbortController();
+    const abortRequest = (): void => requestController.abort();
+    if (signal?.aborted) requestController.abort();
+    else signal?.addEventListener("abort", abortRequest, { once: true });
+    const timeout = setTimeout(abortRequest, 30000);
+    try {
+      const response = await fetch(`${this.config.baseUrl.replace(/\/+$/, "")}/messages`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-api-key": this.config.apiKey,
+          "anthropic-version": "2023-06-01"
+        },
+        signal: requestController.signal,
+        body: JSON.stringify({
+          model: modelOverride || this.config.model,
+          max_tokens: 4096,
+          ...(system ? { system } : {}),
+          messages: anthropicMessages,
+          ...(tools.length
+            ? {
+                tools: tools.map((tool) => ({
+                  name: tool.function.name,
+                  description: tool.function.description,
+                  input_schema: tool.function.parameters
+                }))
+              }
+            : {})
+        })
+      });
+      if (!response.ok) {
+        throw new Error(`Anthropic request failed (${response.status}): ${await response.text()}`);
+      }
+      const payload = await response.json() as {
+        content?: Array<{ type: string; text?: string; id?: string; name?: string; input?: unknown }>;
+      };
+      const text = payload.content
+        ?.filter((part) => part.type === "text")
+        .map((part) => part.text ?? "")
+        .join("") ?? "";
+      const toolCalls = payload.content
+        ?.filter((part) => part.type === "tool_use")
+        .map((part): ToolCall => ({
+          id: part.id ?? `anthropic-${Date.now()}`,
+          type: "function",
+          function: {
+            name: part.name ?? "",
+            arguments: JSON.stringify(part.input ?? {})
+          }
+        })) ?? [];
+      return {
+        role: "assistant",
+        content: toolCalls.length ? null : text || null,
+        tool_calls: toolCalls.length ? toolCalls : undefined
+      };
+    } finally {
+      clearTimeout(timeout);
+      signal?.removeEventListener("abort", abortRequest);
+    }
   }
 
   private async readStream(
